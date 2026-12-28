@@ -89,7 +89,7 @@ jobs:
              and ([.authorUrl, .homepage, .icon] | map(select(. != null)) | all(startswith("https://")))'
 
           for skill in skills/*/SKILL.md; do
-            head=$(awk 'NR == 1 && $0 != "---" { exit } NR > 1 && $0 == "---" { exit } NR > 1' "$skill")
+            head=$(awk 'NR == 1 { if ($0 != "---") exit; next } $0 == "---" { closed = 1; exit } { print } END { exit !closed }' "$skill") || fail "$skill" "frontmatter must start and end with ---"
             [ "$(echo "$head" | sed -n 's/^name: *//p')" = "$(basename "$(dirname "$skill")")" ] || fail "$skill" "frontmatter name must match its folder"
             echo "$head" | grep -q '^description: *[^ ]' || fail "$skill" "frontmatter description is required"
           done
