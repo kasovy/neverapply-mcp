@@ -19,17 +19,94 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Validate against published schemas
+      - name: Published schemas
         run: |
-          pip install jsonschema
-          python scripts/validate.py
+          pip install check-jsonschema==0.40.0
+          check-jsonschema --schemafile https://agent-plugins.org/schemas/1.0.0/plugin.schema.json plugin.json
+          check-jsonschema --schemafile https://agent-plugins.org/schemas/1.0.0/mcp.schema.json mcp.json
+          check-jsonschema --schemafile https://www.schemastore.org/claude-code-plugin-manifest.json .claude-plugin/plugin.json
+          check-jsonschema --schemafile https://www.schemastore.org/claude-code-marketplace.json .claude-plugin/marketplace.json
+          # Gemini publishes one schema for its settings; the server entry is one definition in it.
+          tmp=$(mktemp -d)
+          jq -n '{"$ref": "https://raw.githubusercontent.com/google-gemini/gemini-cli/main/schemas/settings.schema.json#/$defs/MCPServerConfig"}' > "$tmp/server.schema.json"
+          jq '.mcpServers.neverapply' gemini-extension.json > "$tmp/server.json"
+          check-jsonschema --schemafile "$tmp/server.schema.json" "$tmp/server.json"
+
+      - name: Rules the schemas do not cover
+        run: |
+          failed=0
+          fail() { echo "$1: $2"; failed=1; }
+          check() { jq -e "$3" "$1" > /dev/null || fail "$1" "$2"; }
+          has_file() { [ -n "$2" ] && [ -f "$2" ] || fail "$1" "points to a missing file: $2"; }
+
+          manifests="plugin.json gemini-extension.json lhm.plugin.json .claude-plugin/plugin.json .cursor-plugin/plugin.json .grok-plugin/plugin.json"
+          versions=$(for file in $manifests; do jq -r '.version // "none"' "$file"; done | sort -u)
+          [ "$(echo "$versions" | wc -l)" -eq 1 ] && [ "$versions" != none ] || fail versions "all manifests must share one version: $(echo $versions)"
+          for file in plugin.json gemini-extension.json .claude-plugin/plugin.json .cursor-plugin/plugin.json .grok-plugin/plugin.json; do
+            check "$file" "name must be neverapply" '.name == "neverapply"'
+          done
+
+          # Every server entry: one server, our URL, no headers, because authentication is OAuth.
+          for file in mcp.json .mcp.json; do
+            check "$file" "must hold only the neverapply server at our URL, without headers" \
+              '.mcpServers | keys == ["neverapply"] and .neverapply.url == "https://neverapply.co/mcp" and ((.neverapply.headers // {}) == {})'
+          done
+          check .mcp.json "server type must be http" '.mcpServers.neverapply.type == "http"'
+          check gemini-extension.json "must hold only the neverapply server at our URL, without headers or trust" \
+            '.mcpServers | keys == ["neverapply"] and .neverapply.httpUrl == "https://neverapply.co/mcp" and ((.neverapply.headers // {}) == {}) and (.neverapply | has("trust") | not)'
+          check gemini-extension.json "description is required" '(.description // "") != ""'
+
+          # Kiro and Codex need an author and keywords.
+          check plugin.json "author.name and keywords are required" '(.author.name // "") != "" and ((.keywords // []) | length > 0)'
+          # Limits: https://developers.openai.com/plugins/deploy/submission
+          check plugin.json "a listing text is missing or too long" \
+            '.extensions["com.openai"].interface as $i | {displayName: 30, shortDescription: 30, longDescription: 4000, developerName: 80}
+             | to_entries | all(($i[.key] | type) == "string" and ($i[.key] | test("\\S")) and ($i[.key] | length) <= .value)'
+          check plugin.json "category and four https links are required" \
+            '.extensions["com.openai"].interface | (.category | type) == "string"
+             and ([.websiteURL, .supportURL, .privacyPolicyURL, .termsOfServiceURL] | all(type == "string" and startswith("https://")))'
+          check plugin.json "at most three different prompts of at most 128 characters" \
+            '.extensions["com.openai"].interface.defaultPrompt // [] | if type == "string" then [.] else . end
+             | length <= 3 and (unique | length) == length and all(length <= 128)'
+          for field in composerIcon logo; do
+            check plugin.json "$field must start with ./" ".extensions[\"com.openai\"].interface.$field // \"\" | startswith(\"./\")"
+            has_file plugin.json "$(jq -r ".extensions[\"com.openai\"].interface.$field // \"\"" plugin.json)"
+          done
+          for file in .cursor-plugin/plugin.json .grok-plugin/plugin.json; do
+            logo=$(jq -r '.logo // ""' "$file"); [ -z "$logo" ] || has_file "$file" "$logo"
+          done
+
+          check .claude-plugin/marketplace.json "must list only neverapply with source ./" \
+            '[.plugins[] | [.name, .source]] == [["neverapply", "./"]]'
+          check .agents/plugins/marketplace.json "must list only neverapply from ./ with a valid policy and category" \
+            '(.name // "") != "" and (.plugins | length) == 1 and (.plugins[0]
+             | .name == "neverapply" and (.source | if type == "string" then . else .path end) == "./" and (.category // "") != ""
+             and (.policy.installation | IN("AVAILABLE", "INSTALLED_BY_DEFAULT", "NOT_AVAILABLE"))
+             and (.policy.authentication | IN("ON_INSTALL", "ON_USE")))'
+          check lhm.plugin.json "identifier, name, our URL and https links are required" \
+            '((.identifier // "") | test("^[0-9a-z][0-9_a-z-]*$")) and (.name // "") != "" and .cloudEndpoint == "https://neverapply.co/mcp"
+             and ([.authorUrl, .homepage, .icon] | map(select(. != null)) | all(startswith("https://")))'
+
+          for skill in skills/*/SKILL.md; do
+            head=$(awk 'NR == 1 { if ($0 != "---") exit; next } $0 == "---" { closed = 1; exit } { print } END { exit !closed }' "$skill") || fail "$skill" "frontmatter must start and end with ---"
+            [ "$(echo "$head" | sed -n 's/^name: *//p')" = "$(basename "$(dirname "$skill")")" ] || fail "$skill" "frontmatter name must match its folder"
+            echo "$head" | grep -q '^description: *[^ ]' || fail "$skill" "frontmatter description is required"
+          done
+
+          # The Claude directory accepts only text, JSON, YAML and images from us.
+          other=$(git ls-files | grep -Ev '(^LICENSE|\.(md|txt|json|ya?ml|png|jpe?g|gif|webp|ico))$' || true)
+          [ -z "$other" ] || fail files "the Claude directory does not accept: $(echo $other)"
+          exit $failed
 
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
 
+      - name: Install the validators
+        run: npm install --prefix "$RUNNER_TEMP/cli" @anthropic-ai/claude-code @google/gemini-cli
+
       - name: Claude Code plugin and marketplace
-        run: npx -y @anthropic-ai/claude-code plugin validate .
+        run: '"$RUNNER_TEMP/cli/node_modules/.bin/claude" plugin validate .'
 
       - name: Gemini CLI extension
-        run: npx -y @google/gemini-cli extensions validate .
+        run: '"$RUNNER_TEMP/cli/node_modules/.bin/gemini" extensions validate .'

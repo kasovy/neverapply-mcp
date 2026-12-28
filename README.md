@@ -21,7 +21,7 @@ You can search jobs without signing in. Sign in when you want matches, your prof
 
 ### Claude (claude.ai, desktop and Cowork)
 
-Open Customize → Connectors → Add custom connector and enter `https://neverapply.co/mcp`. On Team or Enterprise, an owner adds it in Organization settings first. Connect and sign in.
+Add [NeverApply from the Claude directory](https://claude.ai/directory/neverapply). Or open Customize → Connectors → Add custom connector and enter `https://neverapply.co/mcp`. On Team or Enterprise, an owner adds it in Organization settings first. You can search jobs at once. Claude asks you to sign in when you want matches, your profile or applications.
 
 ### Claude Code
 
@@ -34,7 +34,7 @@ Or, from your shell:
     claude plugin marketplace add kasovy/neverapply-mcp
     claude plugin install neverapply@neverapply
 
-To add only the server, run `claude mcp add --transport http neverapply https://neverapply.co/mcp`. Then run `/mcp` in Claude Code and sign in.
+To add only the server, run `claude mcp add --transport http neverapply https://neverapply.co/mcp`. You can search jobs at once. To sign in for matches, your profile and applications, run `/mcp` in Claude Code.
 
 ### ChatGPT
 
@@ -132,7 +132,7 @@ Ask in plain words, for example:
 - "Apply to the Acme job with my tailored resume."
 - "What applications are waiting for me?"
 
-The plugin's skills teach your assistant the steps: search without signing in, read your profile before matches or anything personal, use only real job IDs, show salary only when the employer stated it, and ask for your approval of each named job before it applies.
+The plugin's skills teach your assistant the steps: search without signing in, ask for one sign-in before matches or anything personal, use only real job IDs, show salary only when the employer stated it, and ask for your approval of each named job before it applies.
 
 ## Tools
 
@@ -156,7 +156,7 @@ The plugin's skills teach your assistant the steps: search without signing in, r
 | `.grok-plugin/plugin.json`, `.mcp.json` and `assets/` | Grok Build |
 | `lhm.plugin.json` | LobeHub MCP marketplace |
 
-The skills are `find-jobs`, `apply-to-jobs` and `track-applications`. `scripts/validate.py` checks every manifest against its published schema in CI.
+The skills are `find-jobs`, `apply-to-jobs` and `track-applications`. The `validate.yml` workflow checks every manifest against its published schema.
 
 ## Data
 

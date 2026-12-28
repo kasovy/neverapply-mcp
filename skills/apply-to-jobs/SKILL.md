@@ -14,4 +14,12 @@ NeverApply never sends an application without the user's approval of that exact 
    - `next_action` is `open_review`: give the user the `review_url`. These questions need the NeverApply website.
 4. To send or dismiss a held application, ask the user first. Then call `approve_application` with the `run_id`, the current `review_version`, `decision` (`send` or `dismiss`) and `job_approved: true`.
 
-Never pick an answer for the user. Never guess identity, residence, work authorization, salary or demographic answers. If a tool reports `upgrade_required` or too few credits, say so plainly and stop.
+Never pick an answer for the user. Never guess identity, residence, work authorization, salary or demographic answers.
+
+If a tool refuses, the refused request sent nothing. Tell the user the reason that the result gives, in plain words, then follow the next step in the result when there is one:
+
+- Missing profile details: when the next step names `update_profile`, ask the user for the details, save them, then send the same request again. Otherwise give the link.
+- A missing resume: follow the next step. Use a resume that it names only after the user agrees, and use `upload_resume` only when it says so.
+- A plan or credits: say it plainly and give the link only when the result has one. Do not retry until the user says it is done.
+
+If the result gives no next step, stop there.
