@@ -1,10 +1,10 @@
 {
   "name": "neverapply",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "description": "Connect your NeverApply job search and application tracker through the hosted MCP server.",
   "author": {
     "name": "NeverApply"
   },
   "homepage": "https://neverapply.co/features/mcp",
-  "logo": "assets/neverapply-96.png"
+  "logo": "https://neverapply.co/logo/neverapply-mark.png"
 }

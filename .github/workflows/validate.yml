@@ -37,7 +37,6 @@ jobs:
           failed=0
           fail() { echo "$1: $2"; failed=1; }
           check() { jq -e "$3" "$1" > /dev/null || fail "$1" "$2"; }
-          has_file() { [ -n "$2" ] && [ -f "$2" ] || fail "$1" "points to a missing file: $2"; }
 
           manifests="plugin.json gemini-extension.json lhm.plugin.json .claude-plugin/plugin.json .cursor-plugin/plugin.json .grok-plugin/plugin.json"
           versions=$(for file in $manifests; do jq -r '.version // "none"' "$file"; done | sort -u)
@@ -68,12 +67,8 @@ jobs:
           check plugin.json "at most three different prompts of at most 128 characters" \
             '.extensions["com.openai"].interface.defaultPrompt // [] | if type == "string" then [.] else . end
              | length <= 3 and (unique | length) == length and all(length <= 128)'
-          for field in composerIcon logo; do
-            check plugin.json "$field must start with ./" ".extensions[\"com.openai\"].interface.$field // \"\" | startswith(\"./\")"
-            has_file plugin.json "$(jq -r ".extensions[\"com.openai\"].interface.$field // \"\"" plugin.json)"
-          done
           for file in .cursor-plugin/plugin.json .grok-plugin/plugin.json; do
-            logo=$(jq -r '.logo // ""' "$file"); [ -z "$logo" ] || has_file "$file" "$logo"
+            check "$file" "logo must be an https link" '(.logo // "") | startswith("https://")'
           done
 
           check .claude-plugin/marketplace.json "must list only neverapply with source ./" \
@@ -93,14 +88,10 @@ jobs:
             echo "$head" | grep -q '^description: *[^ ]' || fail "$skill" "frontmatter description is required"
           done
 
-          # The Claude directory accepts only text, JSON, YAML and images from us.
-          other=$(git ls-files | grep -Ev '(^LICENSE|\.(md|txt|json|ya?ml|png|jpe?g|gif|webp|ico))$' || true)
+          # The Claude directory accepts only text, JSON and YAML from us. Beside an image it refuses
+          # every change of a text, so the logos are links.
+          other=$(git ls-files | grep -Ev '(^LICENSE|\.(md|txt|json|ya?ml))$' || true)
           [ -z "$other" ] || fail files "the Claude directory does not accept: $(echo $other)"
-          # It also refuses an update that changes an image of the published version.
-          images=$(git ls-files -s | grep -Ei '\.(png|jpe?g|gif|webp|ico)$' | awk '{ print $2, $4 }')
-          published='17b71a551043e3aa287907f9ace8e7abec7b6f03 .claude-plugin/icon.png
-          bc8e6b923a42c31838f57ca44d275f6d08188ade assets/neverapply-96.png'
-          [ "$images" = "$(echo "$published" | sed 's/^ *//')" ] || fail images "must stay as they are in the published version"
           exit $failed
 
       - uses: actions/setup-node@v4
