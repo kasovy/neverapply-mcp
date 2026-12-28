@@ -1,6 +1,6 @@
 {
   "name": "neverapply",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "NeverApply's hosted MCP server lets Claude, Cursor, Cline and other MCP clients search jobs without signing in, then match jobs, tailor resumes, answer screening questions, prepare for interviews, and apply to jobs with your approval. Guest search plus OAuth, 15 tools.",
   "mcpServers": {
     "neverapply": {

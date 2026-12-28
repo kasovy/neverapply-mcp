@@ -96,6 +96,11 @@ jobs:
           # The Claude directory accepts only text, JSON, YAML and images from us.
           other=$(git ls-files | grep -Ev '(^LICENSE|\.(md|txt|json|ya?ml|png|jpe?g|gif|webp|ico))$' || true)
           [ -z "$other" ] || fail files "the Claude directory does not accept: $(echo $other)"
+          # It also refuses an update that changes an image of the published version.
+          images=$(git ls-files -s | grep -Ei '\.(png|jpe?g|gif|webp|ico)$' | awk '{ print $2, $4 }')
+          published='17b71a551043e3aa287907f9ace8e7abec7b6f03 .claude-plugin/icon.png
+          bc8e6b923a42c31838f57ca44d275f6d08188ade assets/neverapply-96.png'
+          [ "$images" = "$(echo "$published" | sed 's/^ *//')" ] || fail images "must stay as they are in the published version"
           exit $failed
 
       - uses: actions/setup-node@v4
