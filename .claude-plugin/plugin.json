@@ -1,8 +1,8 @@
 {
   "name": "neverapply",
   "displayName": "NeverApply",
-  "version": "1.0.0",
-  "description": "Search jobs without signing in. After you sign in, see why each match fits, track your applications, and apply with your approval.",
+  "version": "1.0.1",
+  "description": "Search live jobs by title, skill, city or country without signing in. After you sign in, see which jobs fit you and why, track your applications, tailor your resume, prepare for interviews, and apply with your approval.",
   "author": {
     "name": "NeverApply",
     "url": "https://neverapply.co"
