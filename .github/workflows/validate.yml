@@ -28,8 +28,7 @@ jobs:
           check-jsonschema --schemafile https://www.schemastore.org/claude-code-marketplace.json .claude-plugin/marketplace.json
           # Gemini publishes one schema for its settings; the server entry is one definition in it.
           tmp=$(mktemp -d)
-          curl -fsS --max-time 60 https://raw.githubusercontent.com/google-gemini/gemini-cli/main/schemas/settings.schema.json \
-            | jq '{"$defs": ."$defs", "$ref": "#/$defs/MCPServerConfig"}' > "$tmp/server.schema.json"
+          jq -n '{"$ref": "https://raw.githubusercontent.com/google-gemini/gemini-cli/main/schemas/settings.schema.json#/$defs/MCPServerConfig"}' > "$tmp/server.schema.json"
           jq '.mcpServers.neverapply' gemini-extension.json > "$tmp/server.json"
           check-jsonschema --schemafile "$tmp/server.schema.json" "$tmp/server.json"
 
@@ -103,8 +102,11 @@ jobs:
         with:
           node-version: "22"
 
+      - name: Install the validators
+        run: npm install --prefix "$RUNNER_TEMP/cli" @anthropic-ai/claude-code @google/gemini-cli
+
       - name: Claude Code plugin and marketplace
-        run: npx -y @anthropic-ai/claude-code plugin validate .
+        run: '"$RUNNER_TEMP/cli/node_modules/.bin/claude" plugin validate .'
 
       - name: Gemini CLI extension
-        run: npx -y @google/gemini-cli extensions validate .
+        run: '"$RUNNER_TEMP/cli/node_modules/.bin/gemini" extensions validate .'
